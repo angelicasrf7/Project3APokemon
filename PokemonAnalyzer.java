@@ -1,27 +1,41 @@
-
 package Project3;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Scanner;
 
 public class PokemonAnalyzer {
 
     public static void main(String[] args) {
 
-        String pokemon1 = "pikachu";
-        String pokemon2 = "charizard";
+        Scanner input = new Scanner(System.in);
+
+        System.out.println("================================");
+        System.out.println("   POKEMON BATTLE SIMULATOR");
+        System.out.println("================================");
+
+        System.out.print("Enter the first Pokemon: ");
+        String pokemon1 = input.nextLine().trim().toLowerCase().replace(" ", "-");
+
+        System.out.print("Enter the second Pokemon: ");
+        String pokemon2 = input.nextLine().trim().toLowerCase().replace(" ", "-");
 
         int[] stats1 = getPokemonData(pokemon1);
         int[] stats2 = getPokemonData(pokemon2);
 
         if (stats1 != null && stats2 != null) {
-            comparePokemon(pokemon1, stats1, pokemon2, stats2);
+            battle(pokemon1, stats1, pokemon2, stats2);
+        } else {
+            System.out.println("Battle could not start. Check the Pokemon names.");
         }
+
+        input.close();
     }
 
-    //gets pokemon data
+    // gets stats from pokeapi for the pokemon typed in
+    // HP, attack, defense, and speed.
     public static int[] getPokemonData(String pokemon) {
 
         try {
@@ -43,11 +57,15 @@ public class PokemonAnalyzer {
 
                 int hp = getStat(data, "hp");
                 int attack = getStat(data, "attack");
+                int defense = getStat(data, "defense");
+                int speed = getStat(data, "speed");
 
-                return new int[] {hp, attack};
+                System.out.println("\nSuccessfully loaded " + pokemon + "!");
+
+                return new int[] {hp, attack, defense, speed};
 
             } else {
-                System.out.println("Could not find " + pokemon);
+                System.out.println("Could not find Pokemon: " + pokemon);
                 return null;
             }
 
@@ -57,38 +75,85 @@ public class PokemonAnalyzer {
         }
     }
 
-    //gets pokemon stat
+    // finds stats in the api data
     public static int getStat(String data, String statName) {
 
-    int position = data.indexOf("\"name\": \"" + statName + "\"");
+        int statPosition = data.indexOf("\"name\": \"" + statName + "\"");
 
-    int start = data.indexOf("\"base_stat\":", position) + 12;
-    int end = data.indexOf(",", start);
+        int baseStatPosition = data.lastIndexOf("\"base_stat\":", statPosition);
 
-    return Integer.parseInt(data.substring(start, end).trim());
+        int start = data.indexOf(":", baseStatPosition) + 1;
+        int end = data.indexOf(",", start);
+
+        return Integer.parseInt(data.substring(start, end).trim());
     }
 
-    //compares pokeman
-    public static void comparePokemon(String name1, int[] stats1,
-                                      String name2, int[] stats2) {
+    // pokemon battle simulator
+    public static void battle(String name1, int[] stats1,
+                              String name2, int[] stats2) {
 
-        System.out.println("\n===== POKEMON BATTLE =====");
+        System.out.println("\n========== BATTLE START ==========");
 
         System.out.println(name1 + " HP: " + stats1[0]);
-        System.out.println(name1 + " Attack: " + stats1[1]);
-
         System.out.println(name2 + " HP: " + stats2[0]);
-        System.out.println(name2 + " Attack: " + stats2[1]);
 
-        int score1 = stats1[0] + stats1[1];
-        int score2 = stats2[0] + stats2[1];
+        // faster pokemon goes first
+        boolean firstPokemonGoesFirst = stats1[3] >= stats2[3];
 
-        if (score1 > score2) {
-            System.out.println("\n" + name1 + " wins the comparison!");
-        } else if (score2 > score1) {
-            System.out.println("\n" + name2 + " wins the comparison!");
-        } else {
-            System.out.println("\nIt's a tie!");
+        int round = 1;
+
+        while (stats1[0] > 0 && stats2[0] > 0) {
+
+            System.out.println("\n--- Round " + round + " ---");
+
+            if (firstPokemonGoesFirst) {
+
+                attack(name1, stats1, name2, stats2);
+
+                if (stats2[0] > 0) {
+                    attack(name2, stats2, name1, stats1);
+                }
+
+            } else {
+
+                attack(name2, stats2, name1, stats1);
+
+                if (stats1[0] > 0) {
+                    attack(name1, stats1, name2, stats2);
+                }
+            }
+
+            round++;
         }
+
+        System.out.println("\n========== BATTLE OVER ==========");
+
+        if (stats1[0] > 0) {
+            System.out.println(name1 + " WINS!");
+        } else {
+            System.out.println(name2 + " WINS!");
+        }
+    }
+
+    // calculates damage and prints results
+    public static void attack(String attackerName, int[] attackerStats,
+                              String defenderName, int[] defenderStats) {
+
+        int damage = attackerStats[1] - (defenderStats[2] / 2);
+
+        if (damage < 1) {
+            damage = 1;
+        }
+
+        // makes sure hp doesn't go below 0
+        damage = Math.min(damage, defenderStats[0]);
+
+        defenderStats[0] -= damage;
+
+        System.out.println(attackerName + " attacks " + defenderName
+                + " for " + damage + " damage!");
+
+        System.out.println(defenderName + " has "
+                + defenderStats[0] + " HP remaining.");
     }
 }
